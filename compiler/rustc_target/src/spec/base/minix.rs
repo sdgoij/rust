@@ -54,6 +54,12 @@ pub(crate) fn dyn_opts() -> TargetOptions {
 
 fn minix_opts(position_independent: bool, pre_link_args: &'static [&'static str]) -> TargetOptions {
     let pre_link_args = TargetOptions::link_args(LinkerFlavor::Gnu(Cc::No, Lld::No), pre_link_args);
+    // LLD's parallel link never finishes in this port: with a thread pool it hangs,
+    // and with `--threads=1` it links the same input in seconds. The kernel starts
+    // one CPU (`sysconf(_SC_NPROCESSORS_ONLN)` reports 1), so a pool buys nothing
+    // here anyway. `KNOWN_ISSUES.md` records the pool hang; this keeps every link in
+    // the port, `rustc`'s own included, on the path that works.
+    let post_link_args = TargetOptions::link_args(LinkerFlavor::Gnu(Cc::No, Lld::No), &["--threads=1"]);
 
     TargetOptions {
         os: Os::Minix,
@@ -79,6 +85,7 @@ fn minix_opts(position_independent: bool, pre_link_args: &'static [&'static str]
         panic_strategy: PanicStrategy::Abort,
         linker_flavor: LinkerFlavor::Gnu(Cc::No, Lld::Yes),
         pre_link_args,
+        post_link_args,
         // Fully static binaries: no external CRT. A shared object still needs the
         // CRT to be absent, but `crt_static_allows_dylibs` is what keeps rustc
         // from dropping the `cdylib` crate type outright, and rustc requires
