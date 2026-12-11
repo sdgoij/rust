@@ -95,8 +95,11 @@ extern "C" fn thread_start(data: usize) -> ! {
 }
 
 pub fn available_parallelism() -> io::Result<NonZero<usize>> {
-    // Single-CPU kernel for now.
-    Ok(unsafe { NonZero::new_unchecked(1) })
+    // The kernel reports the started CPU count in `/proc/cpuinfo`; the helper
+    // falls back to one when the file cannot be read. The count is never zero,
+    // but `max(1)` is what keeps the `new_unchecked` below sound.
+    let cpus = minix_rt::started_cpu_count().max(1) as usize;
+    Ok(unsafe { NonZero::new_unchecked(cpus) })
 }
 
 pub fn current_os_id() -> Option<u64> {
